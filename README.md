@@ -1,42 +1,52 @@
-# Практическая работа: Git и GitHub Actions
+# FastAPI Service
 
-Учебный проект для знакомства с Git, GitHub Issues / Pull Requests и автоматической проверкой через GitHub Actions.
+Простой учебный микросервис на FastAPI с двумя GET-эндпоинтами.
 
-## Структура проекта
+## Запуск в Docker
 
-- `check.py` — небольшая проверка входного значения `x`.
-- `.github/workflows/ci.yml` — workflow GitHub Actions.
-
-## Локальный запуск
-
-Нужен Python 3.
+Установите и запустите Docker Desktop (или Docker Engine), откройте терминал в папке проекта и выполните:
 
 ```bash
-python check.py 1
+docker build -t fastapi-service .
+docker run -d --name fastapi-service -p 127.0.0.1:8000:8000 fastapi-service
 ```
 
-Ожидаемый результат: сообщение `PASS` и код завершения `0`.
+## Эндпоинты
+
+| Метод | URL | Ответ |
+| --- | --- | --- |
+| GET | http://localhost:8000/ | `{"message":"Hello, FastAPI!"}` |
+| GET | http://localhost:8000/health | `{"status":"ok"}` |
+
+Swagger UI: http://localhost:8000/docs
+
+Проверить контейнер: `docker ps`.
+В его статусе после успешной проверки здоровья появится `healthy`.
+
+Остановка и удаление контейнера:
 
 ```bash
-python check.py 0
+docker rm -f fastapi-service
 ```
 
-Ожидаемый результат: сообщение `FAIL` и код завершения `1`. Это намеренный сценарий ошибки, чтобы увидеть неуспешный статус CI.
+## Запуск без Docker (необязательно)
 
-## GitHub Actions
+Необходим Python 3.10 или новее.
 
-Workflow **Python CI** запускается автоматически при push в `main` и ветки `feature/**`, а также при открытии или обновлении Pull Request в `main`.
+```bash
+python -m pip install -r requirements.txt
+python -m uvicorn main:app --reload
+```
 
-Для ручного запуска:
+## CI
 
-1. Открой вкладку **Actions**.
-2. Выбери workflow **Python CI**.
-3. Нажми **Run workflow**.
-4. Выбери ветку `main` и значение `x`.
-5. Запусти отдельно с `x=1` (ожидается успешный запуск) и с `x=0` (ожидается неуспешный запуск).
+GitHub Actions автоматически собирает Docker-образ при push и pull request, запускает контейнер, проверяет ответы двух эндпоинтов и удаляет контейнер после проверки.
 
-При автоматическом запуске используется значение `x=1`.
+## Файлы проекта
 
-## Git workflow
-
-Изменения подготовлены в ветке `feature/ci-pipeline` и отправляются в `main` через Pull Request. Работа связана с Issue #1.
+- `main.py` — приложение и два эндпоинта.
+- `requirements.txt` — зависимости Python.
+- `Dockerfile` — сборка и запуск контейнера, healthcheck.
+- `.gitignore` — исключения для Git.
+- `.dockerignore` — исключения при сборке Docker-образа.
+- `.github/workflows/ci.yml` — непрерывная интеграция.

@@ -1,39 +1,46 @@
-name: Python CI
+name: CI
 
 on:
   push:
-    branches:
-      - main
-      - "feature/**"
   pull_request:
-    branches:
-      - main
-  workflow_dispatch:
-    inputs:
-      x:
-        description: "Значение x для проверки"
-        required: true
-        type: choice
-        options:
-          - "1"
-          - "0"
-        default: "1"
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    name: Check x
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Build Docker image
+        run: docker build -t fastapi-service .
 
-      - name: Run check
-        run: python check.py "${{ inputs.x || '1' }}"
+      - name: Start container
+        run: docker run -d --name fastapi-service -p 127.0.0.1:8000:8000 fastapi-service
+
+      - name: Check endpoints
+        run: |
+          curl --retry 20 --retry-connrefused --retry-delay 1 --max-time 5 --fail --silent --show-error http://127.0.0.1:8000/health
+          python3 - <<'PY'
+          import json
+          from urllib.request import urlopen
+
+          base = 'http://127.0.0.1:8000'
+          with urlopen(base + '/', timeout=5) as response:
+              assert response.status == 200
+              assert json.load(response) == {'message': 'Hello, FastAPI!'}
+          with urlopen(base + '/health', timeout=5) as response:
+              assert response.status == 200
+              assert json.load(response) == {'status': 'ok'}
+          print('Both endpoints work')
+          PY
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker logs fastapi-service || true
+
+      - name: Remove container
+        if: always()
+        run: docker rm -f fastapi-service || true
