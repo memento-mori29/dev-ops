@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Build Docker image
         run: docker build -t fastapi-service .
@@ -22,7 +22,7 @@ jobs:
 
       - name: Check endpoints
         run: |
-          curl --retry 20 --retry-connrefused --retry-delay 1 --max-time 5 --fail --silent --show-error http://127.0.0.1:8000/health
+          curl --retry 20 --retry-all-errors --retry-max-time 30 --retry-delay 1 --max-time 5 --fail --silent --show-error http://127.0.0.1:8000/health
           python3 - <<'PY'
           import json
           from urllib.request import urlopen
